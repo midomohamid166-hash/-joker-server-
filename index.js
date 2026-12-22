@@ -10,5 +10,4 @@ app.get('/chat', (req, res) => res.json(messages));
 app.post('/chat', (req, res) => { messages.push(req.body); res.json({ ok: true }); });
 app.get('/points', (req, res) => res.json({ points }));
 app.post('/points', (req, res) => { points++; res.json({ points }); });
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log('Server running'));
+module.exports = app;
