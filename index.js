@@ -1,0 +1,14 @@
+const express = require('express');
+const cors = require('cors');
+const app = express();
+app.use(cors());
+app.use(express.json());
+let messages = [];
+let points = 0;
+app.get('/', (req, res) => res.send('جوكر برو شغال 24 ساعة'));
+app.get('/chat', (req, res) => res.json(messages));
+app.post('/chat', (req, res) => { messages.push(req.body); res.json({ ok: true }); });
+app.get('/points', (req, res) => res.json({ points }));
+app.post('/points', (req, res) => { points++; res.json({ points }); });
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log('Server running'));
