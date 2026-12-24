@@ -5,7 +5,7 @@ const SYSTEM_PROMPT =
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
@@ -25,20 +25,12 @@ module.exports = async (req, res) => {
 
   try {
     let data = req.body || {};
+    if (typeof data === 'string') data = JSON.parse(data);
 
-    if (typeof data === 'string') {
-      data = JSON.parse(data);
-    }
-
-    const message = String(
-      data.message || data.text || data.prompt || ''
-    ).trim();
+    const message = String(data.message || data.text || data.prompt || '').trim();
 
     if (!message) {
-      return res.status(400).json({
-        ok: false,
-        error: 'اكتب رسالتك أولاً'
-      });
+      return res.status(400).json({ ok: false, error: 'اكتب رسالتك أولاً' });
     }
 
     const geminiKeys = [
@@ -59,74 +51,54 @@ module.exports = async (req, res) => {
 
     for (const key of geminiKeys) {
       try {
-        const response = await fetch(
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' +
-            encodeURIComponent(key),
+        const r = await fetch(
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(key),
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              systemInstruction: {
-                parts: [{ text: SYSTEM_PROMPT }]
-              },
-              contents: [
-                { role: 'user', parts: [{ text: message }] }
-              ]
+              systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+              contents: [{ role: 'user', parts: [{ text: message }] }]
             })
           }
         );
 
-        const result = await response.json();
-        const reply = result.candidates?.[0]?.content?.parts
-          ?.map(part => part.text || '')
-          .join('');
+        const result = await r.json();
+        const reply = result.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('');
 
-        if (response.ok && reply) {
-          return res.status(200).json({
-            ok: true,
-            provider: 'Gemini',
-            reply,
-            text: reply
-          });
+        if (r.ok && reply) {
+          return res.status(200).json({ ok: true, provider: 'Gemini', reply, text: reply });
         }
-      } catch (error) {
-        console.error('Gemini error:', error.message);
+      } catch (e) {
+        console.error('Gemini:', e.message);
       }
     }
 
     for (const key of groqKeys) {
       try {
-        const response = await fetch(
-          'https://api.groq.com/openai/v1/chat/completions',
-          {
-            method: 'POST',
-            headers: {
-              Authorization: 'Bearer ' + key,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              model: 'llama-3.3-70b-versatile',
-              messages: [
-                { role: 'system', content: SYSTEM_PROMPT },
-                { role: 'user', content: message }
-              ]
-            })
-          }
-        );
+        const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + key,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: 'llama-3.3-70b-versatile',
+            messages: [
+              { role: 'system', content: SYSTEM_PROMPT },
+              { role: 'user', content: message }
+            ]
+          })
+        });
 
-        const result = await response.json();
+        const result = await r.json();
         const reply = result.choices?.[0]?.message?.content;
 
-        if (response.ok && reply) {
-          return res.status(200).json({
-            ok: true,
-            provider: 'Groq',
-            reply,
-            text: reply
-          });
+        if (r.ok && reply) {
+          return res.status(200).json({ ok: true, provider: 'Groq', reply, text: reply });
         }
-      } catch (error) {
-        console.error('Groq error:', error.message);
+      } catch (e) {
+        console.error('Groq:', e.message);
       }
     }
 
@@ -135,9 +107,8 @@ module.exports = async (req, res) => {
       error: 'لم يستجب Gemini أو Groq. راجع إعدادات المفاتيح.'
     });
 
-  } catch (error) {
-    console.error('Server error:', error);
-
+  } catch (e) {
+    console.error('Joker server error:', e);
     return res.status(500).json({
       ok: false,
       error: 'حصل خطأ داخل السيرفر.'
