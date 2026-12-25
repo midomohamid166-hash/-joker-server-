@@ -52,31 +52,6 @@ module.exports = async (req, res) => {
       process.env.GROQ_API_KEY_10
     ].filter(Boolean);
 
-    for (const key of geminiKeys) {
-      try {
-        const r = await fetch(
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(key),
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-              contents: [...history.map(x => ({role:x.role === 'assistant' ? 'model' : 'user', parts:[{text:x.content}]})), { role: 'user', parts: [{ text: message }] }]
-            })
-          }
-        );
-
-        const result = await r.json();
-        const reply = result.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('');
-
-        if (r.ok && reply) {
-          return res.status(200).json({ ok: true, provider: 'Gemini', reply, text: reply });
-        }
-      } catch (e) {
-        console.error('Gemini:', e.message);
-      }
-    }
-
     for (const key of groqKeys) {
       try {
         const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -103,6 +78,31 @@ module.exports = async (req, res) => {
         }
       } catch (e) {
         console.error('Groq:', e.message);
+      }
+    }
+
+    for (const key of geminiKeys) {
+      try {
+        const r = await fetch(
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(key),
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+              contents: [...history.map(x => ({role:x.role === 'assistant' ? 'model' : 'user', parts:[{text:x.content}]})), { role: 'user', parts: [{ text: message }] }]
+            })
+          }
+        );
+
+        const result = await r.json();
+        const reply = result.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('');
+
+        if (r.ok && reply) {
+          return res.status(200).json({ ok: true, provider: 'Gemini', reply, text: reply });
+        }
+      } catch (e) {
+        console.error('Gemini:', e.message);
       }
     }
 
