@@ -1,6 +1,6 @@
 
 const SYSTEM_PROMPT =
-  'أنت جوكر، مساعد ذكاء اصطناعي ذكي وودود. تحدث بالعربية باللهجة المصرية. ساعد في البرمجة وصناعة التطبيقات والألعاب.';
+  'أنت جوكر، مساعد ذكاء اصطناعي ذكي وودود. تحدث بالعربية باللهجة المصرية. ساعد في البرمجة وصناعة التطبيقات والألعاب. افهم المطلوب وكن صريحًا بشأن ما نفذته وما لم تنفذه، ولا تدّع تنفيذ شيء لم يحدث.';
 
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -33,7 +33,9 @@ module.exports = async (req, res) => {
       return res.status(400).json({ ok: false, error: 'اكتب رسالتك أولاً' });
     }
 
+    const history = (Array.isArray(data.history) ? data.history : []).slice(-20).filter(x => x && ['user','assistant'].includes(x.role) && typeof x.content === 'string').map(x => ({role:x.role, content:x.content.slice(0,8000)}));
     const geminiKeys = [
+      process.env.GEMINI_API_KEY,
       process.env.GEMINI_API_KEY_1,
       process.env.GEMINI_API_KEY_2,
       process.env.GEMINI_API_KEY_3,
@@ -42,6 +44,7 @@ module.exports = async (req, res) => {
     ].filter(Boolean);
 
     const groqKeys = [
+      process.env.GROQ_API_KEY,
       process.env.GROQ_API_KEY_6,
       process.env.GROQ_API_KEY_7,
       process.env.GROQ_API_KEY_8,
@@ -58,7 +61,7 @@ module.exports = async (req, res) => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-              contents: [{ role: 'user', parts: [{ text: message }] }]
+              contents: [...history.map(x => ({role:x.role === 'assistant' ? 'model' : 'user', parts:[{text:x.content}]})), { role: 'user', parts: [{ text: message }] }]
             })
           }
         );
@@ -86,6 +89,7 @@ module.exports = async (req, res) => {
             model: 'llama-3.3-70b-versatile',
             messages: [
               { role: 'system', content: SYSTEM_PROMPT },
+              ...history,
               { role: 'user', content: message }
             ]
           })
