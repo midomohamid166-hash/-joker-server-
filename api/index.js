@@ -41,7 +41,7 @@ module.exports = async (req, res) => {
       process.env.GEMINI_API_KEY_3,
       process.env.GEMINI_API_KEY_4,
       process.env.GEMINI_API_KEY_5
-    ].filter(Boolean);
+    ].filter(Boolean).slice(0, 1);
 
     const groqKeys = [
       process.env.GROQ_API_KEY,
@@ -50,12 +50,13 @@ module.exports = async (req, res) => {
       process.env.GROQ_API_KEY_8,
       process.env.GROQ_API_KEY_9,
       process.env.GROQ_API_KEY_10
-    ].filter(Boolean);
+    ].filter(Boolean).slice(0, 1);
 
     for (const key of groqKeys) {
       try {
         const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
+          signal: AbortSignal.timeout(8000),
           headers: {
             Authorization: 'Bearer ' + key,
             'Content-Type': 'application/json'
@@ -87,6 +88,7 @@ module.exports = async (req, res) => {
           'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(key),
           {
             method: 'POST',
+            signal: AbortSignal.timeout(8000),
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
